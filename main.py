@@ -1,7 +1,7 @@
 import tkinter as tk, subprocess, sys, pymsgbox, os
 from dataclasses import dataclass
 
-CONFIGS_DEFAFULTS = {"config": {"craft-coef": 1, "campaign_step": 0, "time-speed": 360}, "settings": {"volume": 100, "music_volume": 100, "music": True, "fullscreen": True, "shadows": True, "fps": 60}}
+CONFIGS_DEFAFULTS = {"config": {"craft-coef": 1, "campaign-step": 0, "time-speed": 360}, "settings": {"volume": 100, "music_volume": 100, "music": True, "fullscreen": True, "shadows": True, "fps": 60}}
 
 @dataclass
 class Mode:
@@ -145,7 +145,7 @@ class Window(tk.Tk):
             if ret is not None:
                 if ret == 0:
                     self.destroy()
-                    return
+                    os._exit(0)
 
                 if ret == 2:
                     self.process.kill()

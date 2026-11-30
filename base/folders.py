@@ -7,7 +7,7 @@ if getattr(sys, 'frozen', False):
 else:
     path = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-CONFIG_DEFAFULTS = {"craft-coef": 1, "campaign_step": 0, "time-speed": 360}
+CONFIG_DEFAFULTS = {"craft-coef": 1, "campaign-step": 0, "time-speed": 360}
 
 folder = applib.AppDir(path=path, config=True, tee=True, defaults=CONFIG_DEFAFULTS)
 

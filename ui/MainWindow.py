@@ -212,7 +212,7 @@ class ReleaseViewer(QtWidgets.QFrame):
                 
         scroll.setWidget(self.content)
 
-        layout.addWidget(Labels.Title("Releases"), alignment=Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(Labels.Title(localization["menu-releases-releases"]), alignment=Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(scroll, alignment=Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.state_label, alignment=Qt.AlignmentFlag.AlignCenter)
 
@@ -236,14 +236,14 @@ class ReleaseViewer(QtWidgets.QFrame):
         self.btns = []
 
         if not ReleaseViewer.__cache__:
-            self.state_label.setText("No Ethernet Connection")
+            self.state_label.setText(localization["menu-releases-noeth"])
             return
 
         version = datetime.strptime(folder.version[6:], r"%d.%m.%Y")
         if version < ReleaseViewer.__cache__[0].date:
-            self.state_label.setText("Update available")
+            self.state_label.setText(localization["menu-releases-upd"])
         else:
-            self.state_label.setText("Latest version")
+            self.state_label.setText(localization["menu-releases-latest"])
 
         for release in ReleaseViewer.__cache__:
             btn = Buttons.Secondary(f"{release.date.strftime(r"%d.%m.%Y")}:\n{release.text}")

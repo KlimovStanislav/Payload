@@ -3,6 +3,7 @@
     "general": {
         "techtree": "Technology Tree",
         "settings": "Settings",
+        "datapad": "Datapad",
         "market": "Market",
         "various": "Various",
         "opened": "Opened"
@@ -24,6 +25,12 @@
         "apply": "Apply",
         "fullscreen": "Fullscreen",
         "resume": "Resume"
+    },
+    "releases": {
+        "releases": "Releases",
+        "noeth": "No Ethernet Connection",
+        "upd": "Update available",
+        "latest": "Latest version"
     }
 },
 

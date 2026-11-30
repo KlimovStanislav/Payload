@@ -36,7 +36,6 @@ class MusicPlayer():
 
     @staticmethod
     def stop():
-        print("stop")
         MusicPlayer.playing = False
 
     @staticmethod

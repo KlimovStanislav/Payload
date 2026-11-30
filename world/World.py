@@ -3,8 +3,6 @@ from __future__ import annotations
 from composites.Block import Block
 from composites.Unit import Unit
 
-from PyQt6.QtWidgets import QGraphicsItem
-
 from base.composites import composites
 from base.components import components
 from base.MusicPlayer import MusicPlayer
@@ -27,8 +25,9 @@ from components.SceneObject import Various
 
 import applib, random
 from functools import partialmethod
+from collections import deque
 
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Literal, Callable, cast
 if TYPE_CHECKING:
     from composites.StorageBlock import StorageBlock
     from composites.Unit import Unit
@@ -39,6 +38,11 @@ if TYPE_CHECKING:
 from PyQt6.QtWidgets import QGraphicsItem
 from PyQt6.QtGui import QImage, QPainter, QPolygonF
 from PyQt6.QtCore import QRectF, Qt
+
+type Hour = float|int
+type ClockFunc = list[Hour, Callable, Hour]
+type Sec = float
+type Ms = float
 
 class ShadowLayer(QGraphicsItem):
     def __init__(self, width, height, opacity=0.4):
@@ -134,6 +138,9 @@ class Operator:
         self.name = name
         self.inventory = Storage(100)
 
+        self.balance = 0
+        self.debt = folder.config.get("debt")
+
 class NetworkGenerator:
     def __init__(self, world:World, clss:list[type], network_type:type[Network]):
         self.w = world
@@ -146,6 +153,195 @@ class NetworkGenerator:
                 folder.log.write(f"Generated a <{self.network_type.__name__}> network")
                 network:Network = self.network_type(self.w)
                 network.add(obj)
+
+class WorldClock:
+    def __init__(self, speed:float=None):
+        if speed is None:
+            speed = folder.config["time-speed"]
+        self.speed = speed
+        self.current = 0
+
+        self.__every__:list[ClockFunc] = []
+        self.__after__:list[list[Callable, Hour]] = []
+        self.timer:float=0
+
+    def update(self, dt:Sec):
+        self.timer+=dt
+        while self.timer>=self.speed:
+            self.timer-=self.speed
+            self.current+=1
+            for func in self.__every__:
+                func[0]+=1
+                if func[0] >= func[2]:
+                    func[1]()
+
+            for func in self.__after__.copy():
+                func[1]-=1
+                if func[1]<=0:
+                    func[0]()
+                    self.__after__.remove(func)
+    
+    def every(self, func, time:Hour):
+        self.__every__.append([0, func, time])
+
+    def after(self, func, time:Hour):
+        self.__after__.append([func, time])
+
+class Resource:
+    HISTORY_SIZE = 56
+    BASE_SPREAD = 0.04
+    MAX_SPREAD = 0.35
+    
+    def __init__(self, name: str, base_price: float, max_volume: float = 1000):
+        self.name = name
+        self.base_price = base_price
+        self.max_volume = max_volume
+        
+        # --- ТЕКУЩЕЕ СОСТОЯНИЕ ---
+        self.buy_price = base_price * 0.99  # Цена, по которой покупают (Bid)
+        self.sell_price = base_price * 1.01 # Цена, по которой продают (Ask)
+        
+        self.buy_volume = max_volume * 0.5  # Сколько готовы купить
+        self.sell_volume = max_volume * 0.5 # Сколько готовы продать
+        
+        # --- ИСТОРИЯ ---
+        # deque с maxlen автоматически удаляет старые точки
+        self.price_history = deque([base_price] * self.HISTORY_SIZE, maxlen=self.HISTORY_SIZE)
+        
+        # Для расчета волатильности
+        self._last_mid_price = base_price
+
+    @property
+    def mid_price(self) -> float:
+        """Средняя цена (используется для графика)"""
+        return (self.buy_price + self.sell_price) / 2
+
+    @property
+    def spread_percent(self) -> float:
+        """Текущий спред в процентах"""
+        if self.mid_price == 0:
+            return 0.0
+        return (self.sell_price - self.buy_price) / self.mid_price
+
+    def update_hourly(self):
+        self._smooth_volatility = 0.8
+        # 1. Восстановление объемов (с рандомом, но в узком диапазоне)
+        self.buy_volume = min(self.max_volume, self.buy_volume + self.max_volume * random.uniform(0.08, 0.12))
+        self.sell_volume = min(self.max_volume, self.sell_volume + self.max_volume * random.uniform(0.08, 0.12))
+        
+        # 2. Дисбаланс
+        total = self.buy_volume + self.sell_volume
+        imbalance = (self.buy_volume - self.sell_volume) / total if total > 0 else 0.0
+        
+        # 3. Ликвидность
+        liquidity = min(1.0, total / (self.max_volume * 2))
+        
+        # 4. Волатильность (сглаженная!)
+        if len(self.price_history) >= 10:
+            recent = list(self.price_history)[-10:]
+            avg = sum(recent) / len(recent)
+            raw_vol = (max(recent) - min(recent)) / avg if avg > 0 else 0.0
+            # Сглаживаем: новая волатильность = 30% от старой + 70% от новой
+            self._smooth_volatility = self._smooth_volatility * 0.7 + raw_vol * 0.3
+        else:
+            self._smooth_volatility = 0.0
+        
+        # 5. Спред (базовый + за ликвидность + за волатильность)
+        spread = self.BASE_SPREAD 
+        spread += (1.0 - liquidity) * 0.05
+        spread += min(self._smooth_volatility, 0.2) * 0.5  # Ограничиваем волатильность
+        spread = min(spread, self.MAX_SPREAD)
+        
+        # 6. Mid-price двигается ОЧЕНЬ медленно
+        # Коэффициент 0.005 вместо 0.05!
+        mid_change = imbalance * self.mid_price * 0.005
+        
+        # Плюс микро-шум (0.1% за час)
+        mid_change += random.uniform(-0.001, 0.001) * self.mid_price
+        
+        new_mid = self.mid_price + mid_change
+        new_mid = max(self.base_price * 0.1, new_mid)  # Дно
+        
+        # 7. Установка Bid/Ask
+        half = spread / 2
+        self.buy_price = new_mid * (1.0 - half)
+        self.sell_price = new_mid * (1.0 + half)
+        
+        # 8. История
+        self.price_history.append(new_mid)
+
+    def sell_to_market(self, amount: float) -> float:
+        """
+        Игрок продает ресурс. Он 'съедает' Bid-объем.
+        Возвращает выручку (gross revenue).
+        """
+        if amount <= 0 or self.buy_volume <= 0:
+            return 0.0
+            
+        # Сколько реально можем продать?
+        actual_amount = min(amount, self.buy_volume)
+        
+        # Выручка = количество * текущая цена покупки (Bid)
+        revenue = actual_amount * self.buy_price
+        
+        # Уменьшаем объем покупателей
+        self.buy_volume -= actual_amount
+        
+        # Если скупили всё, что было — цена падает (Bid падает)
+        # (Это создает эффект "проскальзывания" цены)
+        if self.buy_volume <= 0:
+            self.buy_price *= 0.95  # Падение на 5%
+            self.buy_volume = 0.0
+            
+        return revenue
+
+    def to_dict(self) -> dict:
+        """Для сохранения в JSON"""
+        return {
+            "buy_price": self.buy_price,
+            "sell_price": self.sell_price,
+            "buy_volume": self.buy_volume,
+            "sell_volume": self.sell_volume,
+            "price_history": list(self.price_history)
+        }
+
+    def from_dict(self, data: dict):
+        """Для загрузки из JSON"""
+        self.buy_price = data.get("buy_price", self.base_price * 0.99)
+        self.sell_price = data.get("sell_price", self.base_price * 1.01)
+        self.buy_volume = data.get("buy_volume", self.max_volume * 0.5)
+        self.sell_volume = data.get("sell_volume", self.max_volume * 0.5)
+        
+        history = data.get("price_history", [self.base_price] * self.HISTORY_SIZE)
+        self.price_history = deque(history, maxlen=self.HISTORY_SIZE)
+
+class Market:
+    def __init__(self):
+        self.resources:dict[str, Resource] = {"titan": Resource("titan", 100), "coal": Resource("coal", 150)}
+
+    def update(self):
+        for res in self.resources.values():
+            res.update_hourly()
+            print(f"{res.name}: Mid={res.mid_price:.2f} Bid={res.buy_price:.2f} Ask={res.sell_price:.2f} Spread={res.spread_percent*100:.1f}%")
+
+    def sell(self, resource_name: str, amount: float) -> dict:
+        res = self.resources[resource_name]
+        gross = res.sell_to_market(amount)
+        
+        if gross <= 0:
+            return {"success": False, "reason": "Нет спроса"}
+
+        tax = gross * folder.config.get("tax")
+        net = gross - tax
+        self.player_balance += max(0, net)
+        
+        return {
+            "success": True,
+            "gross": gross,
+            "tax": tax,
+            "launch_fee": self.launch_cost,
+            "net": max(0, net)
+        }
 
 @safe_class
 class World:
@@ -183,6 +379,11 @@ class World:
 
         self.various = {Various.placing_block: "air", Various.place_angle: 0, Various.devmode: devmode, Various.shadows: shadows}
 
+        self.clock = WorldClock()
+        self.market = Market()
+
+        self.clock.every(self.market.update, 1)
+
         self.scene = scene
         if not shadows:
             return
@@ -193,8 +394,9 @@ class World:
         if self.scene is not None:  
             self.scene.addItem(self.shadow_layer)
 
-    def update(self, dt):
+    def update(self, dt:Sec):
         folder.plugins.call("update", dt*1000)
+        self.clock.update(dt)
 
         for block in self.blocks.copy():
             if Updatable in block.components:

@@ -116,7 +116,7 @@ class Campaign:
                       Step(localization["campaign-notasksmore"], localization["various-empty"], lambda w: False)
                       ]
         
-        self.active:int=folder.config.get("campaign_step", 0)
+        self.active:int=folder.config.get("campaign-step", 0)
         self.viewer.refresh(self.steps[self.active])
 
     def update(self):
@@ -132,7 +132,7 @@ class CampaignWindow(SandboxWindow):
         self.campaign = Campaign(self)
 
     def closeEvent(self, event):
-        folder.config.set("campaign_step", self.campaign.active)
+        folder.config.set("campaign-step", self.campaign.active)
         return super().closeEvent(event)
 
     def update(self):
