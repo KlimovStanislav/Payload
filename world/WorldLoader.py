@@ -16,7 +16,7 @@ from PyQt6.QtCore import QRectF
 from base.functions import safe_class
 
 from world.TempField import TempField
-from world.World import World
+from world.World import World, Storage
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -48,6 +48,9 @@ class WorldLoader:
                 world.remove_block(block)
 
             world.opened = config.get("opened", [])
+
+            world.operator.balance = config.get("balance", 0)
+            world.operator.inventory = Storage(config.get("inventory", {}))
 
             world.temperature = TempField(config.get("sizeX", 256), config.get("sizeY", 256), ambient=config.get("ambient", 0))
             world.temperature.load(name)
@@ -151,6 +154,7 @@ class WorldLoader:
 
                 config = {"version": folder.version, "time": current_time.strftime("[%Y-%m-%d] %H:%M"),
                         "ambient": world.temperature.ambient, "sizeX": world.size[0], "sizeY": world.size[1],
+                        "balance": world.operator.balance, "inventory": world.operator.inventory.dict(),
                         "opened": world.opened}
 
                 if view is not None:

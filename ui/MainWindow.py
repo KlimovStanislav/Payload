@@ -5,12 +5,12 @@ from PyQt6.QtGui import QPixmap, QIcon, QShortcut, QKeySequence, QPainter, QColo
 from PyQt6.QtCore import Qt, QSize, QTimer, QPointF
 from PyQt6.QtWidgets import QMainWindow, QStackedWidget, QWidget
 
-import os, webbrowser
+import os
 from datetime import datetime
 from ui.Widgets import Labels, Buttons
 from terminal import init
 
-from base.functions import get_texture, safe_class, onerror, TEXTURE_CACHE
+from base.functions import get_image, safe_class, onerror, TEXTURE_CACHE, IMAGES_CACHE
 from base.MusicPlayer import MusicPlayer
 from base.cursors import Cursor
 from base.OnlineGetter import OnlineGetter, Release
@@ -327,7 +327,7 @@ class MainWindow(QMainWindow):
         self.fullscreen = settings.get("fullscreen")
 
         self.setWindowTitle("Payload")
-        self.setWindowIcon(QIcon(get_texture("icon")))
+        self.setWindowIcon(get_image("icon"))
         self.setCursor(Cursor.Cursor)
 
         self.widget = QStackedWidget()
@@ -390,7 +390,8 @@ class MainWindow(QMainWindow):
                     os._exit(2)
 
             case ["refresh"]:
-                global TEXTURE_CACHE
+                global TEXTURE_CACHE, IMAGES_CACHE
+                IMAGES_CACHE = {}
                 TEXTURE_CACHE = {}
                 block_config.load()
                 unit_config.load()

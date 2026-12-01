@@ -2,12 +2,12 @@ from typing import Callable, Any
 
 import applib, traceback
 import base.folders as folders
-from PyQt6.QtGui import QPixmap
+from PyQt6.QtGui import QPixmap, QIcon
 
 import functools
 
 TEXTURE_CACHE:dict[str, QPixmap] = {}
-ANIMATION_CACHE:dict[str, QPixmap] = {}
+IMAGES_CACHE:dict[str, QIcon] = {}
 
 def try_int(n):
     if int(n) == float(n):
@@ -60,5 +60,29 @@ def get_texture(name) -> QPixmap:
             applib.lprint(f"Loaded: <{path}> ({pixmap.width()}x{pixmap.height()})", type="TextureCache")
         TEXTURE_CACHE[name] = pixmap
     
+    return TEXTURE_CACHE[name]
+
+def get_image(name) -> QIcon:
+    if name not in IMAGES_CACHE:
+        path = folders.images.path(f"{name}.png")
+        icon = QIcon(path)
+        if icon.isNull():
+            folders.folder.log.write(f"Image <{path}> not found", type="ImageCache")
+            icon = QIcon(folders.textures.path("404.png"))
+        IMAGES_CACHE[name] = icon
+        
+    return IMAGES_CACHE[name]
+
+def get_piximage(name) -> QPixmap:
+    if name not in TEXTURE_CACHE:
+        path = folders.images.path(f"{name}.png")
+        pixmap = QPixmap(path)
+        if pixmap.isNull():
+            folders.folder.log.write(f"Texture <{path}> not found", type="ImageCache")
+            pixmap = QPixmap(folders.textures.path("404.png"))
+        else:
+            applib.lprint(f"Loaded: <{path}> ({pixmap.width()}x{pixmap.height()})", type="ImageCache")
+        TEXTURE_CACHE[name] = pixmap
+        
     return TEXTURE_CACHE[name]
 

@@ -13,6 +13,7 @@ folder = applib.AppDir(path=path, config=True, tee=True, defaults=CONFIG_DEFAFUL
 
 mainfolder = folder.mkdir("Assets")
 textures = mainfolder.mkdir("Textures")
+images = mainfolder.mkdir("Images")
 saves = mainfolder.mkdir("Saves")
 music = mainfolder.mkdir("Music")
 sounds = mainfolder.mkdir("Sounds")

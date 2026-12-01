@@ -322,7 +322,6 @@ class Market:
     def update(self):
         for res in self.resources.values():
             res.update_hourly()
-            print(f"{res.name}: Mid={res.mid_price:.2f} Bid={res.buy_price:.2f} Ask={res.sell_price:.2f} Spread={res.spread_percent*100:.1f}%")
 
     def sell(self, resource_name: str, amount: float) -> dict:
         res = self.resources[resource_name]

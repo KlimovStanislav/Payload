@@ -2,14 +2,11 @@ from __future__ import annotations
 from PyQt6 import QtWidgets
 from PyQt6.QtCore import Qt
 
-from base.functions import safe_class
-from base.folders import settings, localization
-from base.font import Font
-
 from ui.Widgets import Labels, Buttons
 
+from base.font import Font
 from base.MusicPlayer import MusicPlayer
-from base.functions import safe_class
+from base.functions import safe_class, get_piximage
 from base.folders import folder, mainfolder, localization
 
 from typing import TYPE_CHECKING
@@ -21,7 +18,7 @@ branchs:dict = mainfolder.read("branch_config.json", type="json")
 from ui.Menu import Menu
 
 from PyQt6.QtWidgets import QGraphicsScene, QGraphicsTextItem, QGraphicsLineItem
-from PyQt6.QtGui import QPainter, QPen, QColor, QPainterPath
+from PyQt6.QtGui import QPainter, QPen, QColor, QPainterPath, QPixmap
 from PyQt6.QtCore import Qt, QPointF, QRectF
 
 class GraphScene(QGraphicsScene):
@@ -31,18 +28,16 @@ class GraphScene(QGraphicsScene):
         self.grid_color = QColor("#2E3842")
         self.text_color = QColor("#888888")
         self._data = []
-        
-        # Отступы (чем больше слева, тем шире место под цифры)
+
         self.margin_left = 60   
         self.margin_bottom = 30 
-        self.margin_top = 20    # Чуть больше сверху, чтобы линия не касалась края
+        self.margin_top = 20    
         self.margin_right = 20
         
         self.width = 800
         self.height = 400
 
     def set_data(self, data: list[float], start_hour: int, base_price: float):
-        """base_price нужен, чтобы понять, какой масштаб считать 'нормальным'"""
         self._data = data
         self.clear()
         if not data:
@@ -142,40 +137,64 @@ class GraphView(QGraphicsView):
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setStyleSheet("background: #1C2228; border: 1px solid #2E3842;")
         
-        # Прячем скроллбары, так как таскать будем мышкой
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         
-        # Режим перетаскивания (левая кнопка мыши)
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
         
-        # Якорь зума - под мышкой (чтобы зумило туда, куда смотрит игрок)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
 
     def wheelEvent(self, event):
-        """Зум колесом мыши."""
         zoom_in = 1.15
         zoom_out = 1 / zoom_in
         factor = zoom_in if event.angleDelta().y() > 0 else zoom_out
         
-        # Ограничиваем зум (чтобы не улететь в бесконечность)
         current_scale = self.transform().m11()
-        if (factor > 1 and current_scale < 5.0) or (factor < 1 and current_scale > 0.2):
+        if (factor > 1 and current_scale < 5.0) or (factor < 1 and current_scale > 0.5):
             self.scale(factor, factor)
 
 class VariousComponent(QtWidgets.QWidget):
+    class Balance(QtWidgets.QFrame):
+        def __init__(self, manager):
+            super().__init__()
+            self.setProperty("role", "AutoUIComponent")
+            self.manager = manager
+
+            self.title_balance = Labels.Title()
+            self.icon = Labels.Title()
+            self.icon.setPixmap(get_piximage("money-3").scaledToHeight(50))
+
+            layout = QtWidgets.QHBoxLayout(self)
+            layout.addStretch()
+            layout.addWidget(self.title_balance)
+            layout.addWidget(self.icon)
+
+            self.refresh()
+
+        def refresh(self):
+            self.title_balance.setText(f"{localization["various-balance"]}: {self.manager.current.operator.balance:.2f}")
+
     def __init__(self, main_window:SandboxWindow):
         self.main_window = main_window
         super().__init__()
         self.main_layout = QtWidgets.QVBoxLayout(self)
-        self.main_layout.setContentsMargins(0, 0, 0, 0)
-        self.main_layout.setSpacing(10)
+
+        self.title = Labels.Title(localization["menu-general-various"])
+
+        self.balance = VariousComponent.Balance(self.main_window.manager)
+
+        self.main_layout.addWidget(self.title, alignment=Qt.AlignmentFlag.AlignCenter)
+        self.main_layout.addWidget(self.balance)
+
+    def refresh(self):
+        self.balance.refresh()
 
     def reposition(self):
-        ...
+        self.refresh()
 
 from PyQt6.QtWidgets import QComboBox, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame
+
 class MarketComponent(QtWidgets.QWidget):
     def __init__(self, main_window:SandboxWindow):
         super().__init__()
@@ -185,16 +204,16 @@ class MarketComponent(QtWidgets.QWidget):
         
         selector_layout = QHBoxLayout()
         
-        label = Labels.Body("Ресурс:")
+        self.label = Labels.Body()
         
         self.resource_combo = QComboBox()
 
         for name in self.w.manager.current.market.resources.keys():
             self.resource_combo.addItem(name.capitalize(), userData=name)
         
-        self.resource_combo.currentIndexChanged.connect(self._on_resource_changed)
+        self.resource_combo.currentIndexChanged.connect(self.refresh)
         
-        selector_layout.addWidget(label)
+        selector_layout.addWidget(self.label)
         selector_layout.addWidget(self.resource_combo)
         selector_layout.addStretch()
         
@@ -204,13 +223,13 @@ class MarketComponent(QtWidgets.QWidget):
         self.graph_view = GraphView(self.graph_scene)
         main_layout.addWidget(self.graph_view)
 
-        self._on_resource_changed()
+        self.reposition()
 
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self._on_resource_changed)
-        self.timer.start(250)
+    def reposition(self):
+        self.label.setText(localization["various-resource"])
+        self.refresh()
 
-    def _on_resource_changed(self):
+    def refresh(self):
         resource_name = self.resource_combo.currentData() 
         if resource_name and resource_name in self.w.manager.current.market.resources:
             res = self.w.manager.current.market.resources[resource_name]
@@ -224,16 +243,10 @@ class TechTreeComponent(QtWidgets.QWidget):
         self.main_window = main_window
         
         self.main_layout = QtWidgets.QVBoxLayout(self)
-        self.main_layout.setContentsMargins(0, 0, 0, 0)
         self.main_layout.setSpacing(10)
 
-        self.title_label = Labels.Body(localization["menu-general-techtree"])
-        self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        font = self.title_label.font()
-        font.setPointSize(16)
-        font.setBold(True)
-        self.title_label.setFont(font)
-        self.main_layout.addWidget(self.title_label)
+        self.title = Labels.Body(localization["menu-general-techtree"])
+        self.main_layout.addWidget(self.title, alignment=Qt.AlignmentFlag.AlignCenter)
         
         self.scroll = QtWidgets.QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -248,9 +261,10 @@ class TechTreeComponent(QtWidgets.QWidget):
         self.scroll.setWidget(self.content)
         self.main_layout.addWidget(self.scroll)
         
-        self.refresh()
+        self.reposition()
 
     def reposition(self):
+        self.title.setText(localization["menu-general-techtree"])
         self.refresh()
 
     def refresh(self):
@@ -275,13 +289,13 @@ class TechTreeComponent(QtWidgets.QWidget):
                 btn.setText(f"{text}\n[ОТКРЫТО]")
             else:
                 btn.setText(text)
-                btn.clicked.connect(lambda *args, i=[name, value, btn]: self._try_unlock(*i))
+                btn.clicked.connect(lambda *args, i=[name, value, btn]: self.unlock(*i))
             
             self.content_layout.addWidget(btn)
         
         self.content_layout.addStretch()
 
-    def _try_unlock(self, name, data:dict, btn:QtWidgets.QPushButton):
+    def unlock(self, name, data:dict, btn:QtWidgets.QPushButton):
         coef = folder.config["craft-coef"]
         cost = data["cost"]
         
@@ -309,13 +323,13 @@ class DatapadMenu(Menu):
         
         layout = QtWidgets.QVBoxLayout(self)
         
-        title = Labels.Title(localization["menu-general-datapad"])
+        self.title = Labels.Title(localization["menu-general-datapad"])
 
         self.various = VariousComponent(self.Window)
         self.market = MarketComponent(self.Window)
         self.techtree = TechTreeComponent([], self.Window)
 
-        layout.addWidget(title)
+        layout.addWidget(self.title)
 
         self.tabs = QtWidgets.QTabWidget()
 
@@ -328,14 +342,24 @@ class DatapadMenu(Menu):
         self.reposition()
         self.setFixedSize(800, 600)
 
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.refresh)
+        self.timer.start(250)
+
     def Show(self, *a):
-        self.market.timer.start()
+        self.timer.start()
         super().Show()
 
     def Back(self, *a):
-        self.market.timer.stop()
+        self.timer.stop()
         super().Back()
 
+    def refresh(self):
+        if hasattr(self.tabs.currentWidget(), "refresh"):
+            self.tabs.currentWidget().refresh()
+
     def reposition(self):
+        self.title.setText(localization["menu-general-datapad"])
+
         super().reposition()
         self.tabs.currentWidget().reposition()

@@ -44,3 +44,4 @@ class Menu(QtWidgets.QWidget):
         else:
             self.Window.tool_panel.show()
             self.Window.unblur()
+            
