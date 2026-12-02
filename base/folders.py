@@ -1,5 +1,5 @@
 import applib
-import sys, os, locale
+import sys, os, locale, yaml
 from dataclasses import dataclass
 
 if getattr(sys, 'frozen', False):
@@ -20,6 +20,14 @@ sounds = mainfolder.mkdir("Sounds")
 fonts = mainfolder.mkdir("Fonts")
 cursors = mainfolder.mkdir("Cursors")
 localizations_folder = mainfolder.mkdir("Localizations")
+
+def dumper(data, f):
+    items = list(data.items())
+    chunks = [dict(items[0:3]), dict(items[3:6]), dict(items[6:])]
+    yaml.dump_all(chunks, f, default_flow_style=False, indent=4, sort_keys=False, allow_unicode=True, explicit_start=True)
+
+settings = applib.Config(mainfolder.path("settings.yaml"), {"volume": 100, "music_volume": 100, "music": True, "fullscreen": True, "shadows": True, "fps": 60},
+                         loader=lambda f: [*yaml.safe_load_all(f)], dumper=dumper)
 
 @dataclass
 class Devmode:
@@ -52,8 +60,6 @@ for local in localizations_folder.list():
     if not local.endswith(".json"):
         continue
     localizations[local[:-5]] = Dict(applib.Config(localizations_folder.path(local)).data)
-
-settings = applib.Config(mainfolder.path("settings.json"), {"volume": 100, "music_volume": 100, "music": True, "fullscreen": True, "shadows": True, "fps": 60})
 
 localization = Dict()
 if settings.get("localization") is not None:

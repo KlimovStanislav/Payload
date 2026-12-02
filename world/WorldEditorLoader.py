@@ -1,4 +1,4 @@
-import os, json, traceback
+import os, json, traceback, gzip
 from datetime import datetime
 
 from base.folders import folder, saves, block_config
@@ -35,7 +35,7 @@ class WorldEditorLoader:
             if config.get("version") != folder.version:
                 folder.log.write(f"Different save versions", type="LoadWarning")
             
-            world = World(Size(config.get("sizeX", 256), config.get("sizeY", 256)), scene=scene, devmode=True)
+            world = World(Size(config.get("sizeX", 256), config.get("sizeY", 256)), scene=scene, devmode=True, shadows=False)
 
             world.window = window
 
@@ -52,7 +52,11 @@ class WorldEditorLoader:
     
             try:
                 i=0
-                for i, block in enumerate([*sector_path.read("ReliefBlocks.json", type="json"), *sector_path.read("Blocks.json", type="json")]):
+                with gzip.open(sector_path.path("Blocks.json.gz"), "rt", encoding="UTF-8") as f:
+                    data1 = json.load(f)
+                with gzip.open(sector_path.path("ReliefBlocks.json.gz"), "rt", encoding="UTF-8") as f:
+                    data2 = json.load(f)
+                for i, block in enumerate([*data2, *data1]):
                     try:
                         block_class = composites[block_config[block["name"]]["type"]]
                     except KeyError as e:
@@ -139,8 +143,10 @@ class WorldEditorLoader:
                         "ambient": world.temperature.ambient, "sizeX": world.size[0], "sizeY": world.size[1],
                         "opened": world.opened}
                 
-                sector_path.write("Blocks.json", blocks, type="json")
-                sector_path.write("ReliefBlocks.json", blocks_relief, type="json")
+                with gzip.open(sector_path.path("Blocks.json.gz"), "wt", encoding="UTF-8") as f:
+                    json.dump(blocks, f)
+                with gzip.open(sector_path.path("ReliefBlocks.json.gz"), "wt", encoding="UTF-8") as f:
+                    json.dump(blocks_relief, f)
                 sector_path.write("config.json", config, type="json")
 
                 pixmap.save(sector_path.path("ReliefMap.png"), "png")

@@ -387,7 +387,6 @@ class SandboxWindow(QWidget):
         if key == 42:
             self.sprint = True
             self.max_speed*=2
-            self.acceleration*=2
 
         super().keyPressEvent(event)
     

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import os, json, traceback
+import os, json, traceback, gzip
 from datetime import datetime
 
 from base.folders import folder, saves, block_config
@@ -85,7 +85,9 @@ class WorldLoader:
     
             try:
                 i=0
-                for i, block in enumerate(sector_path.read("Blocks.json", type="json")):
+                with gzip.open(sector_path.path("Blocks.json.gz"), "rt", encoding="UTF-8") as f:
+                    data = json.load(f)
+                for i, block in enumerate(data):
                     try:
                         if block_config.get(block["name"]) is None:
                             raise KeyError(f"<{block["name"]}> missing in the config")
@@ -164,8 +166,9 @@ class WorldLoader:
                         "camY": scene_center.y(),
                         "camZoom": view.transform().m11()
                     })
-                
-                sector_path.write("Blocks.json", blocks, type="json")
+
+                with gzip.open(sector_path.path("Blocks.json.gz"), "wt", encoding="UTF-8") as f:
+                    json.dump(blocks, f)
                 sector_path.write("config.json", config, type="json")
             except Exception:
                 traceback.print_exc()

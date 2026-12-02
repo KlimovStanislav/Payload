@@ -458,18 +458,26 @@ class Storage:
             _run(["xdg-open", self.file_path])
 
 class Config:
-    def __init__(self, path: str, defaults: dict = None, autosave: bool = False):
+    def __init__(self, path, defaults:dict = None, autosave:bool = False, loader=None, dumper=None):
         self.path = _os.path.abspath(path)
         self.defaults = copy.deepcopy(defaults) if defaults else {}
         self.autosave = autosave
         self.data = copy.deepcopy(self.defaults)
+
+        self.loader = loader
+        self.dumper = dumper
+        if loader is None:
+            self.loader = json.load
+        if dumper is None:
+            self.dumper = lambda data, f: json.dump(data, f, ensure_ascii=False, indent=2)
+
         self.load()
 
     def load(self):
         if not _os.path.isfile(self.path):
             raise FileNotFoundError(f"Path {self.path} not exists")
         with open(self.path, "r", encoding="utf-8") as f:
-            loaded = json.load(f)
+            loaded = self.loader(f)
         if isinstance(loaded, dict):
             self.data = self.__update__(copy.deepcopy(self.defaults), loaded)
         else:
@@ -480,7 +488,7 @@ class Config:
         fd, tmp = tempfile.mkstemp(dir=_os.path.dirname(self.path) or ".", suffix=".tmp")
         try:
             with _os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(self.data, f, ensure_ascii=False, indent=2)
+                self.dumper(self.data, f)
             _os.replace(tmp, self.path) 
         except Exception:
             try:
