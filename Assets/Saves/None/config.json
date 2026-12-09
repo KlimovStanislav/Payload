@@ -1,9 +1,11 @@
 {
-    "version": "Alpha 0.2.23",
-    "time": "[2026-11-17] 00:07",
+    "version": "build.09.11.2026",
+    "time": "[2026-12-04] 22:01",
     "ambient": 20,
     "sizeX": 256,
     "sizeY": 256,
+    "balance": 0,
+    "inventory": {},
     "opened": [
         "drill",
         "conveyor_down",
@@ -11,7 +13,7 @@
         "conveyor_left",
         "conveyor_right"
     ],
-    "camX": 5219.065027840489,
-    "camY": 4237.9338666016765,
-    "camZoom": 1.8091363011636683
+    "camX": 5028.905074040097,
+    "camY": 4094.561956351267,
+    "camZoom": 0.9910706061500537
 }

@@ -6,15 +6,14 @@ except Exception:
 from time import perf_counter
 start = perf_counter()
 
-import sys
+import sys, os
 import faulthandler
 
 try:
-    import traceback
-    import os, applib, faulthandler
+    import traceback, applib, faulthandler
     import testing
 
-    from base.folders import folder, mainfolder, settings, devmode, opengl
+    from base.folders import folder, mainfolder, settings, devmode, opengl, config
     
     if "--devmode" in sys.argv: devmode.value = True
     if "--opengl" in sys.argv: opengl.value = True
@@ -37,7 +36,7 @@ try:
         folder.log.write(f"style.qss not found at <{mainfolder.path('style.qss')}>")
 
     from ui.MainWindow import MainWindow
-    faulthandler.enable(open("crash.log", "w"))
+    faulthandler.enable(sys.stdout)
 
 except Exception:
     pymsgbox.alert(f"Critical StartError:\n{traceback.format_exc()}", "C1", icon=pymsgbox.STOP)
@@ -86,7 +85,7 @@ def main()->int:
 if __name__ == "__main__":
     code = max(main(), applib._exit_code)
     faulthandler.disable()
-    folder.config.save()
+    config.save()
     settings.save()
     application.exit(code)
     os._exit(code)

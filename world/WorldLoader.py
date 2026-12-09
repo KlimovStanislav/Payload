@@ -50,7 +50,7 @@ class WorldLoader:
             world.opened = config.get("opened", [])
 
             world.operator.balance = config.get("balance", 0)
-            world.operator.inventory = Storage(config.get("inventory", {}))
+            world.operator.inventory.storage = config.get("inventory", {})
 
             world.temperature = TempField(config.get("sizeX", 256), config.get("sizeY", 256), ambient=config.get("ambient", 0))
             world.temperature.load(name)

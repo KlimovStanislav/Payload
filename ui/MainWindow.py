@@ -15,7 +15,7 @@ from base.MusicPlayer import MusicPlayer
 from base.cursors import Cursor
 from base.OnlineGetter import OnlineGetter, Release
 from base import composites
-from base.folders import folder, saves, settings, block_config, unit_config, localization
+from base.folders import folder, saves, settings, block_config, unit_config, localization, devmode
 
 from ui.SandboxWindow import SandboxWindow
 from ui.EditorWindow import EditorWindow
@@ -23,6 +23,7 @@ from ui.CampaignWindow import CampaignWindow
 
 from ui.Widgets import Labels, Buttons
 
+@safe_class
 class NotificationViewer(QtWidgets.QFrame):
     def __init__(self, window):
         super().__init__(window)

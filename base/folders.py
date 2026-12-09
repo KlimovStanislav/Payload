@@ -7,9 +7,9 @@ if getattr(sys, 'frozen', False):
 else:
     path = os.path.dirname(os.path.abspath(sys.argv[0]))
 
-CONFIG_DEFAFULTS = {"craft-coef": 1, "campaign-step": 0, "time-speed": 360}
+CONFIGS_DEFAFULTS = {"config": {"craft-coef": 1, "campaign-step": 0, "time-speed": 360, "tax": 0.12, "debt": 10000}, "settings": {"volume": 100, "music_volume": 100, "music": True, "fullscreen": True, "shadows": True, "fps": 60}}
 
-folder = applib.AppDir(path=path, config=True, tee=True, defaults=CONFIG_DEFAFULTS)
+folder = applib.AppDir(path=path, tee=True)
 
 mainfolder = folder.mkdir("Assets")
 textures = mainfolder.mkdir("Textures")
@@ -21,13 +21,20 @@ fonts = mainfolder.mkdir("Fonts")
 cursors = mainfolder.mkdir("Cursors")
 localizations_folder = mainfolder.mkdir("Localizations")
 
-def dumper(data, f):
+def dumper(data, f, *args):
     items = list(data.items())
-    chunks = [dict(items[0:3]), dict(items[3:6]), dict(items[6:])]
-    yaml.dump_all(chunks, f, default_flow_style=False, indent=4, sort_keys=False, allow_unicode=True, explicit_start=True)
+    chunks:list[dict] = []
+    last = 0
+    for v in args:
+        chunks.append(dict(items[last:v]))
+        last=v
+    yaml.dump_all(chunks, f, default_flow_style=False, indent=2, sort_keys=False, allow_unicode=True)
 
-settings = applib.Config(mainfolder.path("settings.yaml"), {"volume": 100, "music_volume": 100, "music": True, "fullscreen": True, "shadows": True, "fps": 60},
-                         loader=lambda f: [*yaml.safe_load_all(f)], dumper=dumper)
+config = applib.Config(folder.path("config.yaml"), CONFIGS_DEFAFULTS["config"],
+                       loader=lambda f: {key: value for data in yaml.safe_load_all(f) for key, value in data.items()}, dumper=lambda d, f: dumper(d, f, 1, 2, 5))
+
+settings = applib.Config(mainfolder.path("settings.yaml"), CONFIGS_DEFAFULTS["settings"],
+                         loader=lambda f: {key: value for data in yaml.safe_load_all(f) for key, value in data.items()}, dumper=lambda d, f: dumper(d, f, 3, 6, 7))
 
 @dataclass
 class Devmode:
@@ -42,6 +49,17 @@ class OpenGL:
 opengl = OpenGL(False)
 
 class Dict(dict):
+    def has(self, key) -> bool:
+        current:dict = self
+        for t in key.split("-"):
+            if not isinstance(current, dict) or t not in current:
+                return False
+            a = current.get(t)
+            if isinstance(a, str):
+                return True
+            current = a
+        return False
+    
     def __getitem__(self, key:str) -> str:
         current: dict = self
         for t in key.split("-"):

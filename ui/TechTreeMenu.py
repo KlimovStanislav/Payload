@@ -8,7 +8,7 @@ from ui.Widgets import Labels, Buttons
 
 from base.MusicPlayer import MusicPlayer
 from base.functions import safe_class
-from base.folders import folder, mainfolder, localization
+from base.folders import config, mainfolder, localization
 
 branchs:dict = mainfolder.read("branch_config.json", type="json")
 
@@ -61,7 +61,7 @@ class TechTreeMenu(Menu):
         
         self.scroll.setWidget(self.content)
         
-        coef = folder.config["craft-coef"]
+        coef = config["craft-coef"]
         
         for name, value in branchs.items():
             text = "\n".join(f"{item.capitalize()}: {int(count*coef)}" for item, count in value["cost"].items())
@@ -80,7 +80,7 @@ class TechTreeMenu(Menu):
         layout.addWidget(btn_back)
 
     def open(self, names:list, cost:dict, btn:QtWidgets.QPushButton=None):
-        coef = folder.config["craft-coef"]
+        coef = config["craft-coef"]
 
         for name, value in cost.items():
             v = self.Window.manager.current.operator.inventory.dict().get(name, 0)

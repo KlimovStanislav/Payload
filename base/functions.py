@@ -86,3 +86,8 @@ def get_piximage(name) -> QPixmap:
         
     return TEXTURE_CACHE[name]
 
+def get_name(name:str) -> str:
+    if folders.localization.has(f"blocks-{name}-name"):
+        return folders.localization[f"blocks-{name}-name"]
+    return name.replace("-", " ").replace("_", " ").title()
+

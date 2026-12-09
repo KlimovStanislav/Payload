@@ -13,9 +13,7 @@ from ui.Widgets import AutoUI
 class Base(Block):
     def __init__(self, *args, resource_panel=None, **kwargs):
         super().__init__(*args, **kwargs)
-        max_size = block_config.get(self.name).get("max_storage", 10)
-
-        self.components[Storable] = Storable(self, None, max_size)
+        self.components[Storable] = Storable(self, None, 99999999)
         self.components[Clickable] = Clickable(self, lambda obj: AutoUI(obj).Show())
 
         self.panel = resource_panel

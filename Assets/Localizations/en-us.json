@@ -6,7 +6,18 @@
         "datapad": "Datapad",
         "market": "Market",
         "various": "Various",
-        "opened": "Opened"
+        "opened": "Opened",
+        "buy": "Buy",
+        "sell": "Sell",
+        "cancel": "Cancel",
+        "willget": "You will receive",
+        "willprice": "You will sell",
+        "tax": "Tax will be",
+        "sellprice": "Sell price",
+        "buyprice": "Buy price",
+        "avaivableforprice": "Available to buy",
+        "avaivableforsale": "Available to sell",
+        "count": "Count"
     },
     "label": {
         "music": "Music",
@@ -28,9 +39,14 @@
     },
     "releases": {
         "releases": "Releases",
-        "noeth": "No Ethernet Connection",
+        "noeth": "No Internet Connection",
         "upd": "Update available",
         "latest": "Latest version"
+    },
+    "tooltip": {
+        "info": "Inspect mode » show block info",
+        "cleaner": "Destroy mode » remove blocks",
+        "build": "Build mode » place blocks"
     }
 },
 
@@ -45,11 +61,26 @@
         "6": "Research pipes.\n<Esc> -> <Technology Tree> -> <Pipes>"
     },
 
-    "notasksmore": "No tasks more..."
+    "notasksmore": "No more tasks..."
 },
 
 "branchs": {
     "tubes": "Pipes"
+},
+
+"blocks": {
+    "drill": {
+        "name": "Drill"
+    },
+    "conveyor": {
+        "name": "Conveyor"
+    },
+    "base": {
+        "name": "Base"
+    },
+    "launch_pad": {
+        "name": "Launch Pad"
+    }
 },
 
 "various": {
@@ -57,7 +88,12 @@
     "about": "Information about",
     "empty": "Empty",
     "training": "Training",
-    "step": "Step"
+    "step": "Step",
+    "resource": "Resource",
+    "balance": "Balance",
+    "debt": "Debt",
+    "selldialog": "Confirm sale",
+    "buydialog": "Confirm purchase"
 }
 
 }

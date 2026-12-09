@@ -12,7 +12,7 @@ from ui.Widgets import Labels
 
 from PyQt6 import QtWidgets, QtCore
 from base.functions import safe_class
-from base.folders import folder, localization
+from base.folders import config, localization
 from base.composites import composites
 import time
 
@@ -116,7 +116,7 @@ class Campaign:
                       Step(localization["campaign-notasksmore"], localization["various-empty"], lambda w: False)
                       ]
         
-        self.active:int=folder.config.get("campaign-step", 0)
+        self.active:int=config.get("campaign-step", 0)
         self.viewer.refresh(self.steps[self.active])
 
     def update(self):
@@ -132,7 +132,7 @@ class CampaignWindow(SandboxWindow):
         self.campaign = Campaign(self)
 
     def closeEvent(self, event):
-        folder.config.set("campaign-step", self.campaign.active)
+        config.set("campaign-step", self.campaign.active)
         return super().closeEvent(event)
 
     def update(self):

@@ -1,6 +1,6 @@
 QFrame[role="AutoUIComponent"] {background-color: #262E36; border: 3px solid #2E3842}
-
 QFrame[role="NotificationViewer"] {background-color: #2E3842; border: 3px solid #ebebeb}
+
 QFrame[role="PlayViewer"] {
     background: qlineargradient(
         x1:1, y1:0, x2:0, y2:0,
@@ -9,6 +9,7 @@ QFrame[role="PlayViewer"] {
         stop:1   rgba(30, 36, 42, 130));
     border: 3px solid #252e36;
     border-radius: 32px;}
+
 QFrame[role="ReleaseViewer"] {
     background: qlineargradient(
         x1:1, y1:1, x2:0, y2:0,
@@ -17,6 +18,7 @@ QFrame[role="ReleaseViewer"] {
         stop:1   rgba(30, 36, 42, 130));
     border: 3px solid #252e36;
     border-radius: 32px;}
+
 QFrame[role="CampaignViewer"] {
     background: qlineargradient(
         x1:1, y1:0, x2:0, y2:1,
@@ -26,7 +28,17 @@ QFrame[role="CampaignViewer"] {
     border: 0px solid;
     border-radius: 3px;}
 
+QFrame[role="TooltipViewer"] {
+    background: qlineargradient(
+        x1:1, y1:0, x2:0, y2:1,
+        stop:0   rgba(46, 56, 66, 150),
+        stop:0.5 rgba(38, 46, 54, 105),
+        stop:1   rgba(30, 36, 42, 75));
+    border: 0px solid;
+    border-radius: 10px;}
+
 QScrollArea {border: 3px solid #2E3842}
+QDialog { background: #1C2228; }
 
 QLabel[role="title"]    {font-size: 20px; font-weight: 600; color: #D6DEE6}
 QLabel[role="subtitle"] {font-size: 16px; font-weight: 600; color: #8A97A3}
@@ -39,7 +51,7 @@ QLabel[role="mono"]     {font-family: "Consolas"}
 QPushButton[role="primary"]          {background: #eef0f1; color: #313131; border: 3px solid #ebebeb; font-weight: 600}
 QPushButton[role="primary"]:hover    {background: #9e9e9e}
 QPushButton[role="primary"]:pressed  {border-color: #262E36}
-QPushButton[role="primary"]:disabled {background: #4A3A1A; color: #6B5B3A}
+QPushButton[role="primary"]:disabled {background: #1A2128; color: #4A5560; border-color: #262E36; }
 
 QPushButton[role="secondary"]          {background: #262E36; color: #D6DEE6; border: 3px solid #2E3842}
 QPushButton[role="secondary"]:hover    {border-color: #9e9e9e}

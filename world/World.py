@@ -6,7 +6,7 @@ from composites.Unit import Unit
 from base.composites import composites
 from base.components import components
 from base.MusicPlayer import MusicPlayer
-from base.folders import folder, block_config, unit_config, settings, devmode as mode
+from base.folders import folder, config, block_config, unit_config, settings, devmode as mode
 from base.functions import safe_class
 
 from components.Clickable import Clickable
@@ -24,10 +24,10 @@ from components.PipeNetwork import PipeNetwork
 from components.SceneObject import Various
 
 import applib, random
-from functools import partialmethod
+from datetime import datetime, timedelta
 from collections import deque
 
-from typing import TYPE_CHECKING, Literal, Callable, cast
+from typing import TYPE_CHECKING, Callable, cast
 if TYPE_CHECKING:
     from composites.StorageBlock import StorageBlock
     from composites.Unit import Unit
@@ -110,7 +110,7 @@ class Storage:
             self.storage[item] += count
         else:
             self.storage[item] = count
-    
+
         if self.storage[item] > self.max_size: 
             self.storage[item] = self.max_size
             return False
@@ -136,10 +136,10 @@ class Operator:
     def __init__(self, world:World, name):
         self.w = world
         self.name = name
-        self.inventory = Storage(100)
+        self.inventory = Storage(99999)
 
         self.balance = 0
-        self.debt = folder.config.get("debt")
+        self.debt = config.get("debt")
 
 class NetworkGenerator:
     def __init__(self, world:World, clss:list[type], network_type:type[Network]):
@@ -157,9 +157,9 @@ class NetworkGenerator:
 class WorldClock:
     def __init__(self, speed:float=None):
         if speed is None:
-            speed = folder.config["time-speed"]
+            speed = config["time-speed"]
         self.speed = speed
-        self.current = 0
+        self.current = datetime(2, 1, 1)
 
         self.__every__:list[ClockFunc] = []
         self.__after__:list[list[Callable, Hour]] = []
@@ -169,7 +169,7 @@ class WorldClock:
         self.timer+=dt
         while self.timer>=self.speed:
             self.timer-=self.speed
-            self.current+=1
+            self.current += timedelta(hours=1)
             for func in self.__every__:
                 func[0]+=1
                 if func[0] >= func[2]:
@@ -187,6 +187,7 @@ class WorldClock:
     def after(self, func, time:Hour):
         self.__after__.append([func, time])
 
+@safe_class
 class Resource:
     HISTORY_SIZE = 56
     BASE_SPREAD = 0.04
@@ -315,32 +316,52 @@ class Resource:
         history = data.get("price_history", [self.base_price] * self.HISTORY_SIZE)
         self.price_history = deque(history, maxlen=self.HISTORY_SIZE)
 
+@safe_class
 class Market:
-    def __init__(self):
-        self.resources:dict[str, Resource] = {"titan": Resource("titan", 100), "coal": Resource("coal", 150)}
+    def __init__(self, w:World):
+        self.w = w
+        self.resources:dict[str, Resource] = {"titan": Resource("titan", 3.6, max_volume=15000), "coal": Resource("coal", 5.4, max_volume=12000), "electronics": Resource("electronics", 94.4, max_volume=3000)}
+
+        self.current_interest_rate = 0.05
+
+    def update_debt(self):
+        if self.w.operator.debt > 0:
+            interest = self.w.operator.debt * self.current_interest_rate
+            self.w.operator.debt += interest
 
     def update(self):
         for res in self.resources.values():
             res.update_hourly()
+
+    def buy(self, resource_name: str, amount: float) -> dict:
+        res = self.resources[resource_name]
+        
+        actual_amount = min(amount, res.sell_volume)
+        if actual_amount <= 0:
+            return False
+            
+        cost = actual_amount * res.sell_price
+
+        if self.w.operator.balance < cost:
+            return False
+            
+        self.w.operator.balance -= cost
+        res.sell_volume -= actual_amount
+
+        return True
 
     def sell(self, resource_name: str, amount: float) -> dict:
         res = self.resources[resource_name]
         gross = res.sell_to_market(amount)
         
         if gross <= 0:
-            return {"success": False, "reason": "Нет спроса"}
+            return False
 
-        tax = gross * folder.config.get("tax")
+        tax = gross*config.get("tax")
         net = gross - tax
-        self.player_balance += max(0, net)
+        self.w.operator.balance += max(0, net)
         
-        return {
-            "success": True,
-            "gross": gross,
-            "tax": tax,
-            "launch_fee": self.launch_cost,
-            "net": max(0, net)
-        }
+        return True
 
 @safe_class
 class World:
@@ -349,6 +370,7 @@ class World:
             devmode:bool = mode.value
         if shadows is None:
             shadows:bool = settings["shadows"]
+
         self.size = size
 
         self.window = window
@@ -379,9 +401,10 @@ class World:
         self.various = {Various.placing_block: "air", Various.place_angle: 0, Various.devmode: devmode, Various.shadows: shadows}
 
         self.clock = WorldClock()
-        self.market = Market()
+        self.market = Market(self)
 
         self.clock.every(self.market.update, 1)
+        self.clock.every(self.market.update_debt, 6)
 
         self.scene = scene
         if not shadows:
@@ -428,7 +451,7 @@ class World:
 
         if not self.various[Various.devmode]:
             cost:dict = block_config[block.name].get("cost")
-            coef = folder.config.get("craft-coef", 1)
+            coef = config.get("craft-coef", 1)
             if cost is not None and self.Base is not None:
                 for name, value in cost.items():
                     self.Base.components[Storable].add(name, int(value*coef))
@@ -541,55 +564,55 @@ class World:
     def remove_network(self, network:Network):
         self.networks.remove(network)
 
-    def click(self, type:Literal["left", "right"], x, y) -> None:
-        if type == "left":
-            MusicPlayer.play("click-1")
-            existing = self.get_block_at(x, y)
-            if existing and block_config[existing.name]["z"] >= 20:
-                if Clickable in existing.components and existing: 
-                    existing.components[Clickable]()
+    def click(self, x, y):
+        existing = self.get_block_at(x, y)
+        if existing and block_config[existing.name]["z"] >= 20:
+            if Clickable in existing.components and existing: 
+                existing.components[Clickable]()
 
-            else:  
-                type_name = None
-                cost = None
+    def clean(self, x, y):
+        existing = self.get_block_at(x, y)
+        if existing:            
+            existing.remove()
 
-                placing_block = self.various[Various.placing_block]
-
-                if placing_block is None:
-                    return
+    def place(self, x, y):
+        existing = self.get_block_at(x, y)
+        if existing and block_config[existing.name]["z"] >= 20:
+            return
+        else:  
+            type_name = None
+            cost = None
         
-                if placing_block in block_config:
-                    type_name = block_config[placing_block].get("type")
-                    cost = block_config[placing_block].get("cost")
+            placing_block = self.various[Various.placing_block]
         
-                if placing_block in unit_config:
-                    type_name = unit_config[placing_block].get("type")
-                    cost = unit_config[placing_block].get("cost")
-        
-                block_class = composites.get(type_name)
-                if block_class is None:
-                    folder.log.write(f"Class <{type_name}> not exists", type=applib.ERROR)
-                    return
-        
-                if cost is not None and not self.various[Various.devmode]:
-                    for name, value in cost.items():
-                        coef = folder.config.get("craft-coef", 1)
-                        if self.operator.inventory.dict().get(name, 0) < int(value*coef):
-                            MusicPlayer.play("error-2")
-                            return
-                        else:
-                            self.operator.inventory.reduce(name, int(value*coef))
-                                    
-                obj:SceneObject = block_class(self, cell=Cell(x, y), name=placing_block)
-                if Placable in obj.components:
-                    obj.components[Placable]()
+            if placing_block is None:
+                return
                 
-        elif type == "right":
-            existing = self.get_block_at(x, y)
-            if existing:            
-                existing.remove()
-        else:
-            raise Exception(f"type <{type}> has no handler")
+            if placing_block in block_config:
+                type_name = block_config[placing_block].get("type")
+                cost = block_config[placing_block].get("cost")
+                
+            if placing_block in unit_config:
+                type_name = unit_config[placing_block].get("type")
+                cost = unit_config[placing_block].get("cost")
+                
+            block_class = composites.get(type_name)
+            if block_class is None:
+                folder.log.write(f"Class <{type_name}> not exists", type=applib.ERROR)
+                return
+                
+            if cost is not None and not self.various[Various.devmode]:
+                for name, value in cost.items():
+                    coef = config.get("craft-coef", 1)
+                    if self.operator.inventory.dict().get(name, 0) < int(value*coef):
+                        MusicPlayer.play("error-2")
+                        return
+                    else:
+                        self.operator.inventory.reduce(name, int(value*coef))
+                                            
+            obj:SceneObject = block_class(self, cell=Cell(x, y), name=placing_block)
+            if Placable in obj.components:
+                obj.components[Placable]()
 
     def get_block_at(self, x, y) -> Block|None:
         blocks = self.block_map.get(Cell(x, y), None)
@@ -603,6 +626,3 @@ class World:
 
     def __repr__(self):
         return f"Blocks len: {len(self.blocks)}"
-    
-    place = partialmethod(click, "left")
-    remove = partialmethod(click, "right")

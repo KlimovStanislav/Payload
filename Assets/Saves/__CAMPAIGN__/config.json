@@ -1,17 +1,21 @@
 {
-    "version": "build.25.11.2026",
-    "time": "[2026-12-02] 23:23",
+    "version": "build.09.12.2026",
+    "time": "[2026-12-09] 22:33",
     "ambient": 20,
     "sizeX": 256,
     "sizeY": 256,
-    "balance": 1000,
-    "inventory": {},
+    "balance": 100,
+    "inventory": {
+        "titan": 0,
+        "coal": 0,
+        "electronics": 0
+    },
     "opened": [
         "conveyor",
         "drill",
         "launch_pad"
     ],
-    "camX": 3829.710481606514,
-    "camY": 3296.5097246135806,
-    "camZoom": 1.2640642218910667
+    "camX": 6591.784794060184,
+    "camY": 7621.439780535371,
+    "camZoom": 1.5053586107576742
 }

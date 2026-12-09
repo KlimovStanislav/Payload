@@ -86,7 +86,7 @@ else:
     base = _os.path.expanduser("~/.local/share")
 
 class AppDir:
-    def __init__(self, name=None, create_folders=True, defaults:dict|None = None, version=None, path=None, tee=False, log=True, config=True, cache=True, temp=True, plugins=True):
+    def __init__(self, name=None, create_folders=True, version=None, path=None, tee=False, log=True, cache=True, temp=True, plugins=True):
         self._path_hash = hashlib.sha256(_os.path.abspath(_sys.argv[0]).encode()).hexdigest()[:16]
         if name is None:
             self._file_name = _os.path.splitext(_os.path.basename(_sys.argv[0]))[0]
@@ -122,8 +122,6 @@ class AppDir:
 
         if log:
             self.log = Log(self.log_path, self.temp_path, self._version, tee=tee)
-        if config:
-            self.config = Config(_os.path.join(self.file_path, "config.json"), defaults, True)
         if cache:
             self.cache = Storage(self.cache_path)
         if temp:

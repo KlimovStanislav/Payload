@@ -3,18 +3,18 @@ from __future__ import annotations
 from PyQt6 import QtWidgets
 from PyQt6.QtGui import QBrush, QColor, QPainter, QIcon
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import QWidget, QGraphicsScene, QGraphicsView, QListWidget, QListWidgetItem, QGraphicsPixmapItem
+from PyQt6.QtWidgets import QWidget, QGraphicsScene, QGraphicsView, QListWidget, QListWidgetItem, QGraphicsPixmapItem, QGraphicsTextItem, QGraphicsItem 
 
 from PyQt6.QtGui import QSurfaceFormat
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget
 
 from PyQt6 import QtCore
 
-from base.functions import safe_class, get_texture
+from base.functions import safe_class, get_texture, get_name, get_image
 from base.font import Font
 from base.cursors import Cursor
 from base.MusicPlayer import MusicPlayer
-from base.folders import folder, block_config, unit_config, settings, opengl
+from base.folders import folder, block_config, unit_config, settings, opengl, config, localization
 
 from ui.Widgets import Labels
 from ui.PauseMenu import PauseMenu
@@ -50,7 +50,7 @@ class FPSViewer(QtWidgets.QWidget):
     def __init__(self, window:SandboxWindow):
         self._frame_count = 0
         self._frame_times = []
-        self._last_report = time.time()
+        self.last = time.time()
 
         super().__init__(window)
         layout = QtWidgets.QVBoxLayout(self)
@@ -77,8 +77,8 @@ class FPSViewer(QtWidgets.QWidget):
         self._frame_count += 1
         self._frame_times.append(dt)
 
-        if now - self._last_report >= 1.0:
-            elapsed = now - self._last_report
+        if now - self.last >= 1.0:
+            elapsed = now - self.last
 
             fps = self._frame_count / elapsed
 
@@ -97,7 +97,7 @@ class FPSViewer(QtWidgets.QWidget):
 
             self._frame_count = 0
             self._frame_times.clear()
-            self._last_report = now
+            self.last = now
 
 @safe_class
 class VersionViewer(QtWidgets.QWidget):
@@ -108,7 +108,6 @@ class VersionViewer(QtWidgets.QWidget):
         layout.addWidget(self.label)
 
         self.setFixedSize(QtCore.QSize(400, 50))
-        self.hide()
 
     def reposition(self):
         if self.parent():
@@ -121,14 +120,26 @@ class VersionViewer(QtWidgets.QWidget):
 class MapScene(QGraphicsScene):
     def __init__(self, intensity, window, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        background_brush = QBrush(QColor(30, 30, 30))
+        self.setBackgroundBrush(background_brush)
         self.window = window
         self.intensity = intensity
+
+@safe_class
+class TooltipViewer(QtWidgets.QFrame):
+    def __init__(self):
+        super().__init__()
+        self.setProperty("role", "TooltipViewer")
+        layout = QtWidgets.QHBoxLayout(self)
+        self.label = Labels.Title()
+        layout.addWidget(self.label)
+        self.adjustSize()
 
 @safe_class
 class MapView(QGraphicsView):
     def __init__(self, window:SandboxWindow, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.w=window
+        self.w = window
 
         if opengl.value:
             self.setViewport(QOpenGLWidget())
@@ -138,7 +149,7 @@ class MapView(QGraphicsView):
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setDragMode(QGraphicsView.DragMode.NoDrag)
         self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.BoundingRectViewportUpdate)
-        
+
         self.setCacheMode(QGraphicsView.CacheModeFlag.CacheBackground)
         self.setOptimizationFlag(QGraphicsView.OptimizationFlag.DontSavePainterState, True)
         self.setOptimizationFlag(QGraphicsView.OptimizationFlag.DontAdjustForAntialiasing, True)
@@ -146,6 +157,30 @@ class MapView(QGraphicsView):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         self.item:QGraphicsPixmapItem = None
+        self.tooltip_widget:TooltipViewer = None
+        self.tooltip_item:QGraphicsTextItem = None
+
+    @property
+    def tooltip(self) -> None | QGraphicsTextItem:
+        scene = self.scene()
+        if scene is None:
+            return None
+
+        if self.tooltip_item is None or self.tooltip_item.scene() is not scene:
+            self.tooltip_widget = TooltipViewer()
+            self.tooltip_item = self.scene().addWidget(self.tooltip_widget)
+            self.tooltip_item.setZValue(1000)
+            self.tooltip_item.setVisible(False)
+            self.tooltip_item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
+            
+        return self.tooltip_item
+
+    def hide_tooltip(self):
+        if self.tooltip_item is not None:
+            try:
+                self.tooltip_item.setVisible(False)
+            except RuntimeError:
+                self.tooltip_item = None
 
     def remove_item(self):
         if self.item is not None and self.scene() is not None:
@@ -154,29 +189,47 @@ class MapView(QGraphicsView):
     def leaveEvent(self, a0):
         super().leaveEvent(a0)
         self.remove_item()
-    
+        self.hide_tooltip()
+
     def mouseMoveEvent(self, event):
         super().mouseMoveEvent(event)
 
-        if self.w.menu_active is not None:
+        if self.w.menu_active is not None or self.w.mode_changer.state == ModeChanger.Mode.CLEAN:
+            self.hide_tooltip()
             return
 
         if self.scene() is None:
             return
-        
+
         scene_pos = self.mapToScene(event.pos())
         _x, _y = round(scene_pos.x()), round(scene_pos.y())
         x, y = math.floor((_x/32)), math.floor(_y/32)
-        block= self.w.manager.current.various[Various.placing_block]
+
+        block = self.w.manager.current.get_block_at(x, y)
+        
+        if block and self.w.mode_changer.state == ModeChanger.Mode.INFO:       
+            ttip = self.tooltip
+            if ttip:
+                self.tooltip_widget.label.setText(get_name(block.name))
+                self.tooltip_widget.adjustSize()
+                ttip.setPos(scene_pos.x() + 15, scene_pos.y() + 15)
+                ttip.setVisible(True)
+        else:
+            self.hide_tooltip()
+
+        if self.w.mode_changer.state == ModeChanger.Mode.INFO:
+            return
+
+        block = self.w.manager.current.various[Various.placing_block]
         texture = get_texture(block_config[block].get("texture", block))
         size = (int(texture.width()/32), int(texture.height()/32))
 
         for dx in range(size[0]):
             for dy in range(size[1]):
-                blocks = self.w.manager.current.block_map.get(Cell(dx+x, dy+y))
-                if blocks is None:
+                blocks_in_place = self.w.manager.current.block_map.get(Cell(dx+x, dy+y))
+                if blocks_in_place is None:
                     continue
-                for block in blocks:
+                for block in blocks_in_place:
                     if block_config[block.name]["z"] < 20:
                         continue
                     self.remove_item()
@@ -203,27 +256,77 @@ class MapView(QGraphicsView):
         self.item.setVisible(True)
 
 @safe_class
+class ModeChanger(QtWidgets.QFrame):
+    class Mode:
+        BUILD = 0
+        CLEAN = 1
+        INFO = 2
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.state:ModeChanger.Mode = ModeChanger.Mode.BUILD
+
+        layout = QtWidgets.QVBoxLayout(self)
+
+        self.btn_build = QtWidgets.QToolButton()
+        self.btn_build.setIcon(get_image("hammer"))
+        self.btn_build.setIconSize(QtCore.QSize(50, 50))
+        self.btn_build.setToolTip(localization["menu-tooltip-build"])
+
+        self.btn_cleaner = QtWidgets.QToolButton()
+        self.btn_cleaner.setIcon(get_image("bulldozer"))
+        self.btn_cleaner.setIconSize(QtCore.QSize(50, 50))
+        self.btn_cleaner.setToolTip(localization["menu-tooltip-cleaner"])
+
+        self.btn_info = QtWidgets.QToolButton()
+        self.btn_info.setIcon(get_image("magnifier"))
+        self.btn_info.setIconSize(QtCore.QSize(50, 50))
+        self.btn_info.setToolTip(localization["menu-tooltip-info"])
+
+        self.btn_build.clicked.connect(lambda *a: self.select(ModeChanger.Mode.BUILD, self.btn_build))
+        self.btn_cleaner.clicked.connect(lambda *a: self.select(ModeChanger.Mode.CLEAN, self.btn_cleaner))
+        self.btn_info.clicked.connect(lambda *a: self.select(ModeChanger.Mode.INFO, self.btn_info))
+
+        self.btn_build.setFixedSize(75, 75)
+        self.btn_cleaner.setFixedSize(75, 75)
+        self.btn_info.setFixedSize(75, 75)
+
+        layout.addWidget(self.btn_build)
+        layout.addWidget(self.btn_cleaner)
+        layout.addWidget(self.btn_info)
+
+        self.select(ModeChanger.Mode.INFO, self.btn_info)
+        
+    def select(self, s, btn:QtWidgets.QToolButton):
+        self.state = s
+        for btnf in [self.btn_build, self.btn_cleaner, self.btn_info]:
+            btnf.setEnabled(True)
+        btn.setEnabled(False)
+
+    def reposition(self):
+        if self.parent():
+            x = (self.parent().width() - self.width())-250
+            self.move(x, 50)
+        self.setFixedSize(100, 250)
+        self.show()
+
+@safe_class
 class SandboxWindow(QWidget):
     def __init__(self, window:MainWindow, loader=WorldLoader):
         super().__init__()
-
         self.main_window:MainWindow = window
         
         self.scene:MapScene = MapScene(0, self)
-
         self.view = MapView(self, self.scene, self)
+        self.view.setCursor(Cursor.Cursor)
 
         self.resource_panel = ResourcePanel(self)
+        self.mode_changer = ModeChanger(self)
 
         self.manager = WorldManager(self, self.update_tool_panel, loader=loader, resource_panel=self.resource_panel)
 
         self.manager.current = World()
         self.manager.current_name = None
-        
-        background_brush = QBrush(QColor(30, 30, 30))
-        self.scene.setBackgroundBrush(background_brush)
-
-        self.view.setCursor(Cursor.Cursor)
         
         self.keys_pressed:set[int] = set()
 
@@ -296,7 +399,7 @@ class SandboxWindow(QWidget):
         
         self.tool_panel.clear()
         
-        coef = folder.config.get("craft-coef", 1)
+        coef = config.get("craft-coef", 1)
 
         for name, i in self.tool_names.items():
                     if not self.manager.current.various[Various.devmode]:
@@ -314,18 +417,22 @@ class SandboxWindow(QWidget):
                         for namef, value in cost.items():
                             exc += f"\n{namef} x{int(value*coef)}"
         
-                    item = QListWidgetItem(icon, f"{name.replace("_", " ").title()}{exc}")
+                    item = QListWidgetItem(icon, f"{get_name(name)}{exc}")
                     item.setData(Qt.ItemDataRole.UserRole, name)
-                    item.setToolTip(f"{name.replace("_", " ").title()}{exc}")
+                    item.setToolTip(f"{get_name(name)}{exc}")
 
                     self.tool_panel.addItem(item)
 
     def blur(self):
+        self.tool_panel.hide()
+        self.mode_changer.hide()
         if self.manager.overlay is not None:
             self.manager.overlay.setOpacity(0.8)
             self.manager.overlay.show()
 
     def unblur(self):
+        self.tool_panel.show()
+        self.mode_changer.show()
         if self.manager.overlay is not None:
             self.manager.overlay.setOpacity(0)
             self.manager.overlay.show()
@@ -354,11 +461,19 @@ class SandboxWindow(QWidget):
         scene_pos = self.view.mapToScene(event.pos())
         x, y = round(scene_pos.x()/32), round(scene_pos.y()/32)
 
-        if event.button() == Qt.MouseButton.LeftButton:
-            self.manager.current.click("left", x, y)
-      
-        elif event.button() == Qt.MouseButton.RightButton:
-            self.manager.current.click("right", x, y)
+        match self.mode_changer.state:
+            case ModeChanger.Mode.BUILD:
+                if event.button() == Qt.MouseButton.LeftButton:
+                    self.manager.current.place(x, y)
+                    self.manager.current.click(x, y)
+
+            case ModeChanger.Mode.CLEAN:
+                if event.button() == Qt.MouseButton.LeftButton:
+                    self.manager.current.clean(x, y)
+
+            case ModeChanger.Mode.INFO:
+                if event.button() == Qt.MouseButton.LeftButton:
+                    self.manager.current.click(x, y)
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape:
@@ -476,6 +591,7 @@ class SandboxWindow(QWidget):
             self.menu_active.reposition()
         self.version_viewer.reposition()
         self.resource_panel.reposition()
+        self.mode_changer.reposition()
 
     def show(self):
         self.main_window.widget.currentWidget().close()

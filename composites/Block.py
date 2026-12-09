@@ -7,7 +7,6 @@ from base.MusicPlayer import MusicPlayer
 from base.cursors import Cursor
 
 from PyQt6.QtWidgets import QGraphicsItem
-from PyQt6.QtWidgets import QGraphicsPolygonItem, QGraphicsItemGroup
 from PyQt6.QtGui import QPolygonF, QColor, QBrush, QPen
 from PyQt6.QtCore import Qt, QPointF
 

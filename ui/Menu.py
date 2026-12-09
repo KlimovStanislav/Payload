@@ -32,7 +32,6 @@ class Menu(QtWidgets.QWidget):
         if self.Parent is not None:
             self.Parent.hide()
         else:
-            self.Window.tool_panel.hide()
             self.Window.blur()
 
     def Back(self, *args):
@@ -42,6 +41,5 @@ class Menu(QtWidgets.QWidget):
         if self.Parent is not None:
             self.Parent.Show()
         else:
-            self.Window.tool_panel.show()
             self.Window.unblur()
             

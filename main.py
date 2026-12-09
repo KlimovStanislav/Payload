@@ -1,7 +1,7 @@
 import tkinter as tk, subprocess, sys, pymsgbox, os
 from dataclasses import dataclass
 
-CONFIGS_DEFAFULTS = {"config": {"craft-coef": 1, "campaign-step": 0, "time-speed": 360}, "settings": {"volume": 100, "music_volume": 100, "music": True, "fullscreen": True, "shadows": True, "fps": 60}}
+CONFIGS_DEFAFULTS = {"config": {"craft-coef": 1, "campaign-step": 0, "time-speed": 360, "tax": 0.12, "debt": 100000}, "settings": {"volume": 100, "music_volume": 100, "music": True, "fullscreen": True, "shadows": True, "fps": 60}}
 
 @dataclass
 class Mode:
@@ -55,17 +55,17 @@ class CsBtn:
             w.bind("<Enter>", on_enter)
             w.bind("<Leave>", on_leave)
             w.bind("<Button-1>", lambda *args, e=cmd: e())
-
+            
 def reset_config(root):
     try:
         import json
-        cpath = os.path.join(mode.path, "config.json")
+        cpath = os.path.join(mode.path, "config.yaml")
         if not os.path.exists(cpath):
             open(cpath, "x").close()
         with open(cpath, "w", encoding="UTF-8") as f:
             json.dump(CONFIGS_DEFAFULTS["config"], f)
 
-        spath = os.path.join(mode.path, "Assets", "settings.json")
+        spath = os.path.join(mode.path, "Assets", "settings.yaml")
         if not os.path.exists(spath):
             open(spath, "x").close()
         with open(spath, "w", encoding="UTF-8") as f:
@@ -93,6 +93,7 @@ class SupportToolsWindow(tk.Toplevel):
         h = self.winfo_screenheight()
         
         self.geometry(f"500x380+{w//2+200}+{h//2-190}")
+
         self.resizable(False, False)
 
         self.configure(bg="#ffffff")
