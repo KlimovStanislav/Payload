@@ -34,6 +34,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ui.MainWindow import MainWindow
     from ui.Menu import Menu
+    from world.World import Operator
+    from datetime import datetime
 
 if opengl.value:
     fmt = QSurfaceFormat()
@@ -113,6 +115,33 @@ class VersionViewer(QtWidgets.QWidget):
         if self.parent():
             x = (self.parent().width() - self.width())//2
             y = self.parent().height()-50
+            self.move(x, y)
+        self.show()
+
+@safe_class
+class DateBalanceViewer(QtWidgets.QFrame):
+    def __init__(self, window):
+        super().__init__(window)
+        self.setProperty("role", "DateBalanceViewer") 
+        layout = QtWidgets.QVBoxLayout(self)
+        self.data = Labels.Mono()
+        self.balance = Labels.Mono()
+        self.debt = Labels.Mono()
+        layout.addWidget(self.data)
+        layout.addWidget(self.balance)
+        layout.addWidget(self.debt)
+    
+        self.setFixedSize(QtCore.QSize(300, 100))
+
+    def refresh(self, data:datetime, operator:Operator):
+        self.data.setText(data.strftime(r"%d/%m/%Y, %H:%M"))
+        self.balance.setText(f"{localization["various-balance"].capitalize()}: {operator.balance:.2f} ⏣")
+        self.debt.setText(f"{localization["various-debt"].capitalize()}: {operator.debt:.2f} ⏣")
+    
+    def reposition(self):
+        if self.parent():
+            x = (self.parent().width() - self.width())-215
+            y = self.parent().height()-110
             self.move(x, y)
         self.show()
 
@@ -391,6 +420,8 @@ class SandboxWindow(QWidget):
 
         self.fps_viewer = FPSViewer(self)
         self.version_viewer = VersionViewer(self)
+        self.datebalance_viewer = DateBalanceViewer(self)
+
         self.resource_panel.raise_()
 
     def update_tool_panel(self):
@@ -426,6 +457,7 @@ class SandboxWindow(QWidget):
     def blur(self):
         self.tool_panel.hide()
         self.mode_changer.hide()
+        self.datebalance_viewer.hide()
         if self.manager.overlay is not None:
             self.manager.overlay.setOpacity(0.8)
             self.manager.overlay.show()
@@ -433,6 +465,7 @@ class SandboxWindow(QWidget):
     def unblur(self):
         self.tool_panel.show()
         self.mode_changer.show()
+        self.datebalance_viewer.show()
         if self.manager.overlay is not None:
             self.manager.overlay.setOpacity(0)
             self.manager.overlay.show()
@@ -464,8 +497,8 @@ class SandboxWindow(QWidget):
         match self.mode_changer.state:
             case ModeChanger.Mode.BUILD:
                 if event.button() == Qt.MouseButton.LeftButton:
-                    self.manager.current.place(x, y)
                     self.manager.current.click(x, y)
+                    self.manager.current.place(x, y)
 
             case ModeChanger.Mode.CLEAN:
                 if event.button() == Qt.MouseButton.LeftButton:
@@ -529,6 +562,7 @@ class SandboxWindow(QWidget):
             dct2=self.manager.current.operator.inventory.dict()
             self.resource_panel.update(dct1, dct2)
 
+            self.datebalance_viewer.refresh(self.manager.current.clock.current, self.manager.current.operator) 
             self.fps_viewer.refresh(self.now, dt)
 
     def update_cam(self, dt):          
@@ -589,6 +623,7 @@ class SandboxWindow(QWidget):
     def reposition(self):
         if self.menu_active is not None:
             self.menu_active.reposition()
+        self.datebalance_viewer.reposition()
         self.version_viewer.reposition()
         self.resource_panel.reposition()
         self.mode_changer.reposition()

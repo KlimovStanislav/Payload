@@ -167,19 +167,21 @@ class WorldClock:
 
     def update(self, dt:Sec):
         self.timer+=dt
-        while self.timer>=self.speed:
+        if self.timer >= self.speed:
+            self.current += timedelta(minutes=1)
             self.timer-=self.speed
-            self.current += timedelta(hours=1)
-            for func in self.__every__:
-                func[0]+=1
-                if func[0] >= func[2]:
-                    func[1]()
+            if self.current.minute == 0:
+                for func in self.__every__:
+                    func[0]+=1
+                    if func[0] >= func[2]:
+                        func[0] = 0
+                        func[1]()
 
-            for func in self.__after__.copy():
-                func[1]-=1
-                if func[1]<=0:
-                    func[0]()
-                    self.__after__.remove(func)
+                for func in self.__after__.copy():
+                    func[1]-=1
+                    if func[1]<=0:
+                        func[0]()
+                        self.__after__.remove(func)
     
     def every(self, func, time:Hour):
         self.__every__.append([0, func, time])
@@ -197,107 +199,81 @@ class Resource:
         self.name = name
         self.base_price = base_price
         self.max_volume = max_volume
+
+        self.buy_price = base_price * 0.99  
+        self.sell_price = base_price * 1.01
         
-        # --- ТЕКУЩЕЕ СОСТОЯНИЕ ---
-        self.buy_price = base_price * 0.99  # Цена, по которой покупают (Bid)
-        self.sell_price = base_price * 1.01 # Цена, по которой продают (Ask)
+        self.buy_volume = max_volume * 0.5 
+        self.sell_volume = max_volume * 0.5 
         
-        self.buy_volume = max_volume * 0.5  # Сколько готовы купить
-        self.sell_volume = max_volume * 0.5 # Сколько готовы продать
-        
-        # --- ИСТОРИЯ ---
-        # deque с maxlen автоматически удаляет старые точки
         self.price_history = deque([base_price] * self.HISTORY_SIZE, maxlen=self.HISTORY_SIZE)
         
-        # Для расчета волатильности
         self._last_mid_price = base_price
 
     @property
     def mid_price(self) -> float:
-        """Средняя цена (используется для графика)"""
         return (self.buy_price + self.sell_price) / 2
 
     @property
     def spread_percent(self) -> float:
-        """Текущий спред в процентах"""
         if self.mid_price == 0:
             return 0.0
         return (self.sell_price - self.buy_price) / self.mid_price
 
     def update_hourly(self):
         self._smooth_volatility = 0.8
-        # 1. Восстановление объемов (с рандомом, но в узком диапазоне)
+
         self.buy_volume = min(self.max_volume, self.buy_volume + self.max_volume * random.uniform(0.08, 0.12))
         self.sell_volume = min(self.max_volume, self.sell_volume + self.max_volume * random.uniform(0.08, 0.12))
-        
-        # 2. Дисбаланс
+
         total = self.buy_volume + self.sell_volume
         imbalance = (self.buy_volume - self.sell_volume) / total if total > 0 else 0.0
-        
-        # 3. Ликвидность
+
         liquidity = min(1.0, total / (self.max_volume * 2))
         
-        # 4. Волатильность (сглаженная!)
         if len(self.price_history) >= 10:
             recent = list(self.price_history)[-10:]
             avg = sum(recent) / len(recent)
             raw_vol = (max(recent) - min(recent)) / avg if avg > 0 else 0.0
-            # Сглаживаем: новая волатильность = 30% от старой + 70% от новой
             self._smooth_volatility = self._smooth_volatility * 0.7 + raw_vol * 0.3
         else:
             self._smooth_volatility = 0.0
         
-        # 5. Спред (базовый + за ликвидность + за волатильность)
         spread = self.BASE_SPREAD 
         spread += (1.0 - liquidity) * 0.05
-        spread += min(self._smooth_volatility, 0.2) * 0.5  # Ограничиваем волатильность
+        spread += min(self._smooth_volatility, 0.2) * 0.5
         spread = min(spread, self.MAX_SPREAD)
-        
-        # 6. Mid-price двигается ОЧЕНЬ медленно
-        # Коэффициент 0.005 вместо 0.05!
+
         mid_change = imbalance * self.mid_price * 0.005
         
-        # Плюс микро-шум (0.1% за час)
         mid_change += random.uniform(-0.001, 0.001) * self.mid_price
         
         new_mid = self.mid_price + mid_change
-        new_mid = max(self.base_price * 0.1, new_mid)  # Дно
+        new_mid = max(self.base_price * 0.1, new_mid)  
         
-        # 7. Установка Bid/Ask
         half = spread / 2
         self.buy_price = new_mid * (1.0 - half)
         self.sell_price = new_mid * (1.0 + half)
         
-        # 8. История
         self.price_history.append(new_mid)
 
     def sell_to_market(self, amount: float) -> float:
-        """
-        Игрок продает ресурс. Он 'съедает' Bid-объем.
-        Возвращает выручку (gross revenue).
-        """
         if amount <= 0 or self.buy_volume <= 0:
             return 0.0
-            
-        # Сколько реально можем продать?
+
         actual_amount = min(amount, self.buy_volume)
         
-        # Выручка = количество * текущая цена покупки (Bid)
         revenue = actual_amount * self.buy_price
-        
-        # Уменьшаем объем покупателей
+
         self.buy_volume -= actual_amount
-        
-        # Если скупили всё, что было — цена падает (Bid падает)
-        # (Это создает эффект "проскальзывания" цены)
+
         if self.buy_volume <= 0:
-            self.buy_price *= 0.95  # Падение на 5%
+            self.buy_price *= 0.95 
             self.buy_volume = 0.0
             
         return revenue
 
-    def to_dict(self) -> dict:
-        """Для сохранения в JSON"""
+    def save(self) -> dict:
         return {
             "buy_price": self.buy_price,
             "sell_price": self.sell_price,
@@ -306,8 +282,7 @@ class Resource:
             "price_history": list(self.price_history)
         }
 
-    def from_dict(self, data: dict):
-        """Для загрузки из JSON"""
+    def load(self, data:dict):
         self.buy_price = data.get("buy_price", self.base_price * 0.99)
         self.sell_price = data.get("sell_price", self.base_price * 1.01)
         self.buy_volume = data.get("buy_volume", self.max_volume * 0.5)
@@ -322,18 +297,21 @@ class Market:
         self.w = w
         self.resources:dict[str, Resource] = {"titan": Resource("titan", 3.6, max_volume=15000), "coal": Resource("coal", 5.4, max_volume=12000), "electronics": Resource("electronics", 94.4, max_volume=3000)}
 
+        self.last_interest_time = datetime(2, 1, 1)
         self.current_interest_rate = 0.05
 
     def update_debt(self):
+        self.last_interest_time = self.w.clock.current
         if self.w.operator.debt > 0:
             interest = self.w.operator.debt * self.current_interest_rate
             self.w.operator.debt += interest
 
     def update(self):
+        self.current_interest_rate += random.randint(-100, 100)/8000
         for res in self.resources.values():
             res.update_hourly()
 
-    def buy(self, resource_name: str, amount: float) -> dict:
+    def buy(self, resource_name:str, amount:float) -> bool:
         res = self.resources[resource_name]
         
         actual_amount = min(amount, res.sell_volume)
@@ -350,7 +328,7 @@ class Market:
 
         return True
 
-    def sell(self, resource_name: str, amount: float) -> dict:
+    def sell(self, resource_name:str, amount:float) -> bool:
         res = self.resources[resource_name]
         gross = res.sell_to_market(amount)
         

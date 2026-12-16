@@ -49,6 +49,7 @@ class OpenGL:
 opengl = OpenGL(False)
 
 class Dict(dict):
+    __cache__:list[str] = []
     def has(self, key) -> bool:
         current:dict = self
         for t in key.split("-"):
@@ -64,13 +65,17 @@ class Dict(dict):
         current: dict = self
         for t in key.split("-"):
             if not isinstance(current, dict) or t not in current:
-                folder.log.write(f"There is no translation for <{key}>", type="LocalizationError")
+                if key not in self.__cache__:
+                    folder.log.write(f"There is no translation for <{key}>", type="LocalizationError")
+                    self.__cache__.append(key)
                 return f"<{key}>"
             a = current.get(t)
             if isinstance(a, str):
                 return a
             current = a
-        folder.log.write(f"There is no translation for <{key}>", type="LocalizationError")
+        if key not in self.__cache__:
+            folder.log.write(f"There is no translation for <{key}>", type="LocalizationError")
+            self.__cache__.append(key)
         return f"<{key}>"
 
 localizations:dict[str, Dict] = {}

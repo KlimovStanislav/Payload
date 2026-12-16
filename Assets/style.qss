@@ -1,6 +1,11 @@
 QFrame[role="AutoUIComponent"] {background-color: #262E36; border: 3px solid #2E3842}
 QFrame[role="NotificationViewer"] {background-color: #2E3842; border: 3px solid #ebebeb}
 
+QFrame[role="DateBalanceViewer"] {
+    background: #1E1E1E;
+    border: 0px solid;
+    border-radius: 5px;}
+
 QFrame[role="PlayViewer"] {
     background: qlineargradient(
         x1:1, y1:0, x2:0, y2:0,

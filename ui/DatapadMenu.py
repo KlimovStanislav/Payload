@@ -143,6 +143,251 @@ class GraphView(QGraphicsView):
         if (factor > 1 and current_scale < 5.0) or (factor < 1 and current_scale > 0.5):
             self.scale(factor, factor)
 
+from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, 
+                             QPushButton, QFrame, QProgressBar, QInputDialog)
+from PyQt6.QtCore import Qt, QTimer
+
+class PayDebtDialog(QDialog):
+    def __init__(self, debt: float, balance: float, w):
+        super().__init__(w)
+
+        self.setWindowTitle(localization["various-paydebtdialog"])
+        self.debt = debt
+        self.balance = balance
+        
+        layout = QVBoxLayout(self)
+        
+        title = Labels.Body(f"{localization['menu-general-paydebt']}")
+        layout.addWidget(title)
+        
+        info_frame = QFrame()
+        info_layout = QVBoxLayout(info_frame)
+        
+        max_pay = min(balance, debt)
+        
+        self.debt_lbl = Labels.Mono(f"{localization['menu-general-currentdebt']}: {debt:.2f} ⏣")
+        self.balance_lbl = Labels.Mono(f"{localization['menu-general-balance']}: {balance:.2f} ⏣")
+        self.max_lbl = Labels.Mono(f"{localization['menu-general-maxpay']}: {max_pay:.2f} ⏣")
+        
+        info_layout.addWidget(self.debt_lbl)
+        info_layout.addWidget(self.balance_lbl)
+        info_layout.addWidget(self.max_lbl)
+        layout.addWidget(info_frame)
+        
+        amount_layout = QHBoxLayout()
+        amount_layout.addWidget(Labels.Body(localization['menu-general-count']))
+        
+        self.amount_input = QtWidgets.QDoubleSpinBox()
+        self.amount_input.setRange(0.0, max_pay)
+        self.amount_input.setValue(max_pay)
+        self.amount_input.setDecimals(2)
+        self.amount_input.setFont(Font.Bold)
+        self.amount_input.valueChanged.connect(self.refresh)
+        
+        amount_layout.addWidget(self.amount_input)
+        layout.addLayout(amount_layout)
+        
+        self.total_lbl = Labels.Body()
+        layout.addWidget(self.total_lbl)
+        
+        btn_layout = QHBoxLayout()
+        
+        self.btn_cancel = Buttons.Secondary(localization['menu-general-cancel'])
+        self.btn_cancel.clicked.connect(self.reject)
+        
+        self.btn_confirm = Buttons.Primary(localization['menu-general-pay'])
+        self.btn_confirm.clicked.connect(self.accept)
+        
+        btn_layout.addWidget(self.btn_cancel)
+        btn_layout.addWidget(self.btn_confirm)
+        layout.addLayout(btn_layout)
+        
+        self.refresh()
+        self.adjustSize()
+        
+    def refresh(self):
+        amount = self.amount_input.value()
+        self.total_lbl.setText(f"{localization['menu-general-willpay']}: {amount:.2f} ⏣")
+        
+    def get_amount(self) -> float:
+        return self.amount_input.value()
+
+class TakeCreditDialog(QDialog):
+    def __init__(self, rate: float, w):
+        super().__init__(w)
+
+        self.setWindowTitle(localization["various-takecreditdialog"])
+        self.rate = rate
+        
+        layout = QVBoxLayout(self)
+        
+        title = Labels.Body(f"{localization['menu-general-takecredit']}")
+        layout.addWidget(title)
+        
+        info_frame = QFrame()
+        info_layout = QVBoxLayout(info_frame)
+        
+        self.rate_lbl = Labels.Mono(f"{localization['menu-general-rate']}: {rate*100:.2f}%")
+        info_layout.addWidget(self.rate_lbl)
+        layout.addWidget(info_frame)
+        
+        amount_layout = QHBoxLayout()
+        amount_layout.addWidget(Labels.Body(localization['menu-general-count']))
+        
+        self.amount_input = QtWidgets.QDoubleSpinBox()
+        self.amount_input.setRange(100.0, 100000.0)  # Лимиты можно вынести в конфиг
+        self.amount_input.setValue(1000.0)
+        self.amount_input.setDecimals(2)
+        self.amount_input.setFont(Font.Bold)
+        self.amount_input.valueChanged.connect(self.refresh)
+        
+        amount_layout.addWidget(self.amount_input)
+        layout.addLayout(amount_layout)
+        
+        self.total_lbl = Labels.Body()
+        layout.addWidget(self.total_lbl)
+        
+        btn_layout = QHBoxLayout()
+        
+        self.btn_cancel = Buttons.Secondary(localization['menu-general-cancel'])
+        self.btn_cancel.clicked.connect(self.reject)
+        
+        self.btn_confirm = Buttons.Primary(localization['menu-general-takecredit'])
+        self.btn_confirm.clicked.connect(self.accept)
+        
+        btn_layout.addWidget(self.btn_cancel)
+        btn_layout.addWidget(self.btn_confirm)
+        layout.addLayout(btn_layout)
+        
+        self.refresh()
+        self.adjustSize()
+        
+    def refresh(self):
+        amount = self.amount_input.value()
+        total_debt = amount * (1 + self.rate)
+        self.total_lbl.setText(f"{localization['menu-general-willowe']}: {total_debt:.2f} ⏣")
+        
+    def get_amount(self) -> float:
+        return self.amount_input.value()
+
+class ContractComponent(QWidget):
+    def __init__(self, main_window: SandboxWindow):
+        super().__init__(main_window)
+        self.w = main_window
+        
+        layout = QVBoxLayout(self)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        layout.setSpacing(15)
+        
+        title = Labels.Title(localization["menu-general-contract"])
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(title)
+        
+        debt_frame = QFrame()
+        debt_layout = QVBoxLayout(debt_frame)
+        debt_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        
+        debt_title = Labels.Mono(localization["menu-general-currentdebt"])
+        debt_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        
+        self.debt_value = Labels.Danger() 
+        self.debt_value.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        
+        self.interest_label = Labels.Mono()
+        self.interest_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        
+        debt_layout.addWidget(debt_title)
+        debt_layout.addWidget(self.debt_value)
+        debt_layout.addWidget(self.interest_label)
+        layout.addWidget(debt_frame)
+        
+        timer_frame = QFrame()
+        timer_layout = QVBoxLayout(timer_frame)
+        
+        self.time_until_label = Labels.Mono()
+        self.time_until_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 1000)
+        self.progress.setTextVisible(False)
+        
+        timer_layout.addWidget(self.time_until_label)
+        timer_layout.addWidget(self.progress)
+        layout.addWidget(timer_frame)
+        
+        btn_layout = QHBoxLayout()
+        
+        self.btn_pay = Buttons.Primary()
+        self.btn_pay.clicked.connect(self.pay)
+        
+        self.btn_credit = Buttons.Secondary()
+        self.btn_credit.clicked.connect(self.credit)
+        
+        btn_layout.addWidget(self.btn_pay)
+        btn_layout.addWidget(self.btn_credit)
+        layout.addLayout(btn_layout)
+        
+        layout.addStretch()
+        
+        self.reposition()
+
+    def reposition(self):
+        self.btn_pay.setText(localization["menu-general-paydebt"])
+        self.btn_credit.setText(localization["menu-general-takecredit"])
+        self.refresh()
+
+    def refresh(self):
+        operator = self.w.manager.current.operator
+        market = self.w.manager.current.market
+        clock = self.w.manager.current.clock
+        
+        debt = operator.debt
+        self.debt_value.setText(f"{debt:.2f} ⏣")
+
+        self.interest_label.setText(f"{localization['menu-general-rate']}: {market.current_interest_rate * 100:.2f}%")
+        
+        current_time = clock.current
+        if market.last_interest_time is not None:
+            elapsed = (current_time - market.last_interest_time).total_seconds()/3600
+            self.time_until_label.setText(
+                f"{localization['menu-general-untillinterest']}: "
+                f"{max(0, 6-elapsed):.2f} {localization['menu-general-hours']}"
+            )
+            self.progress.setValue(int((elapsed/6)*1000))
+        else:
+            self.time_until_label.setText(f"{localization['menu-general-untillinterest']}: #")
+            self.progress.setValue(0)
+
+        can_pay = debt > 0 and operator.balance > 0
+        self.btn_pay.setEnabled(can_pay)
+
+        self.btn_credit.setEnabled(True)  
+
+    def pay(self):
+        operator = self.w.manager.current.operator
+        if operator.debt <= 0 or operator.balance <= 0:
+            return
+            
+        dialog = PayDebtDialog(operator.debt, operator.balance, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            amount = dialog.get_amount()
+            if amount > 0:
+                operator.balance -= amount
+                operator.debt -= amount
+                self.refresh()
+
+    def credit(self):
+        operator = self.w.manager.current.operator
+        rate = self.w.manager.current.market.current_interest_rate
+        
+        dialog = TakeCreditDialog(rate, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            amount = dialog.get_amount()
+            if amount > 0:
+                operator.balance += amount
+                operator.debt += amount * (1 + rate)
+                self.refresh()
+
 class SellDialog(QDialog):
     def __init__(self, resource:Resource, base:Block, w):
         super().__init__(w)
@@ -481,12 +726,14 @@ class DatapadMenu(Menu):
         self.various = VariousComponent(self.Window)
         self.market = MarketComponent(self.Window)
         self.techtree = TechTreeComponent([], self.Window)
+        self.contract = ContractComponent(self.Window)
 
         self.tabs = QtWidgets.QTabWidget()
 
         self.tabs.addTab(self.various, localization["menu-general-various"])
         self.tabs.addTab(self.market, localization["menu-general-market"])
         self.tabs.addTab(self.techtree, localization["menu-general-techtree"])
+        self.tabs.addTab(self.contract, localization["menu-general-contract"])
 
         layout.addWidget(self.tabs)
 

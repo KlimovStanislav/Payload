@@ -17,7 +17,19 @@
         "buyprice": "Buy price",
         "avaivableforprice": "Available to buy",
         "avaivableforsale": "Available to sell",
-        "count": "Count"
+        "count": "Count",
+        "contract": "Contract",
+        "currentdebt": "Current debt",
+        "paydebt": "Pay debt",
+        "takecredit": "Take credit",
+        "rate": "Rate",
+        "untillinterest": "Until interest",
+        "hours": "h",
+        "balance": "Balance",
+        "maxpay": "Max to pay",
+        "pay": "Pay",
+        "willpay": "You will pay",
+        "willowe": "You will owe"
     },
     "label": {
         "music": "Music",
@@ -86,14 +98,16 @@
 "various": {
     "nothing": "There's nothing here...",
     "about": "Information about",
-    "empty": "Empty",
+    "empty": "Expand your production,\nearn some currency and\npay off the national debt!\n<Tab> -> <Contract>",
     "training": "Training",
     "step": "Step",
     "resource": "Resource",
     "balance": "Balance",
     "debt": "Debt",
     "selldialog": "Confirm sale",
-    "buydialog": "Confirm purchase"
+    "buydialog": "Confirm purchase",
+    "paydebtdialog": "Confirm debt payment",
+    "takecreditdialog": "Confirm credit"
 }
 
 }
